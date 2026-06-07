@@ -20,11 +20,11 @@ function compactBody(body: string): string {
 }
 
 async function readResponseText(response: Response): Promise<string> {
-  return compactBody(await response.text());
+  return response.text();
 }
 
 async function responseErrorBody(response: Response): Promise<string> {
-  return readResponseText(response);
+  return compactBody(await readResponseText(response));
 }
 
 export function completionURL(baseURL: string): string {
@@ -60,7 +60,7 @@ function parseProviderJSON<T>(body: string, requestURL: string, messagePrefix: s
       messagePrefix,
       requestURL,
       200,
-      `Provider returned non-JSON response: ${body}`
+      `Provider returned non-JSON response: ${compactBody(body)}`
     );
   }
 }

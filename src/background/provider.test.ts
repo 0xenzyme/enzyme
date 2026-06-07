@@ -116,6 +116,32 @@ describe("translateWithOpenAICompatible", () => {
       )
     ).rejects.toThrow("Provider response translation count did not match request count");
   });
+
+  it("parses successful provider responses longer than the diagnostic preview limit", async () => {
+    const longTranslation = `长译文-${"内容".repeat(400)}`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          id: "resp-long",
+          object: "chat.completion",
+          model: "gpt-test",
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: JSON.stringify({ translations: [longTranslation] })
+              }
+            }
+          ]
+        })
+      )
+    );
+
+    await expect(translateWithOpenAICompatible(profile(), ["Hello"])).resolves.toEqual([
+      longTranslation
+    ]);
+  });
 });
 
 describe("testProviderConnection", () => {
