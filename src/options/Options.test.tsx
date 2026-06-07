@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cacheStorageKey } from "../shared/storage";
+import type { TranslatorProfile, TranslatorSettings } from "../shared/types";
 import { Options } from "./Options";
 
 interface PromiseMock {
@@ -12,8 +13,24 @@ function asPromiseMock(spy: unknown): PromiseMock {
   return spy as PromiseMock;
 }
 
-async function waitForSettingsForm(): Promise<HTMLElement> {
-  const baseURLInput = screen.getByLabelText("baseURL");
+function profile(overrides: Partial<TranslatorProfile> = {}): TranslatorProfile {
+  return {
+    id: "profile-openai",
+    name: "OpenAI",
+    providerType: "openai-compatible",
+    presetId: "openai",
+    baseURL: "https://api.openai.com/v1",
+    model: "gpt-4.1-mini",
+    apiKey: "sk-test",
+    note: "",
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides
+  };
+}
+
+async function waitForSettingsForm(): Promise<HTMLInputElement> {
+  const baseURLInput = screen.getByLabelText("baseURL") as HTMLInputElement;
   await waitFor(() => {
     expect(baseURLInput).toBeEnabled();
   });
@@ -29,33 +46,107 @@ describe("Options", () => {
     vi.restoreAllMocks();
   });
 
-  it("saves provider settings and requests host permission", async () => {
+  it("applies provider presets and saves the profile as active", async () => {
     const permissionSpy = vi.spyOn(chrome.permissions, "request");
     asPromiseMock(permissionSpy).mockResolvedValue(true);
     render(<Options />);
 
-    await userEvent.type(await waitForSettingsForm(), "https://api.openai.com/v1");
-    await userEvent.type(screen.getByLabelText("model"), "gpt-4.1-mini");
-    await userEvent.type(screen.getByLabelText("apiKey"), "sk-test");
-    await userEvent.click(screen.getByRole("button", { name: "保存设置" }));
+    await waitForSettingsForm();
+    await userEvent.click(screen.getByRole("button", { name: "GLM" }));
+
+    expect(screen.getByLabelText("配置名称")).toHaveValue("GLM");
+    expect(screen.getByLabelText("baseURL")).toHaveValue("https://api.z.ai/api/paas/v4/");
+    expect(screen.getByLabelText("model")).toHaveValue("glm-4.6");
+
+    await userEvent.type(screen.getByLabelText("apiKey"), "glm-key");
+    await userEvent.click(screen.getByRole("button", { name: "保存并设为当前" }));
 
     await waitFor(() => {
-      expect(permissionSpy).toHaveBeenCalledWith({ origins: ["https://api.openai.com/*"] });
+      expect(permissionSpy).toHaveBeenCalledWith({ origins: ["https://api.z.ai/*"] });
     });
-    expect(await chrome.storage.local.get("settings")).toEqual({
-      settings: { baseURL: "https://api.openai.com/v1", model: "gpt-4.1-mini", apiKey: "sk-test" }
+    const stored = (await chrome.storage.local.get("settings")).settings as TranslatorSettings;
+    expect(stored.activeProfileId).toBe(stored.profiles[0]?.id);
+    expect(stored.profiles[0]).toMatchObject({
+      name: "GLM",
+      providerType: "openai-compatible",
+      presetId: "glm",
+      baseURL: "https://api.z.ai/api/paas/v4/",
+      model: "glm-4.6",
+      apiKey: "glm-key"
     });
-    expect(screen.getByRole("status")).toHaveTextContent("设置已保存。");
+    expect(screen.getByRole("status")).toHaveTextContent("配置已保存并设为当前。");
+  });
+
+  it("supports DeepL presets without a model field", async () => {
+    const permissionSpy = vi.spyOn(chrome.permissions, "request");
+    asPromiseMock(permissionSpy).mockResolvedValue(true);
+    render(<Options />);
+
+    await waitForSettingsForm();
+    await userEvent.click(screen.getByRole("button", { name: "DeepL Free" }));
+
+    expect(screen.getByLabelText("配置名称")).toHaveValue("DeepL Free");
+    expect(screen.getByLabelText("baseURL")).toHaveValue(
+      "https://api-free.deepl.com/v2/translate"
+    );
+    expect(screen.queryByLabelText("model")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("apiKey"), "deepl-key");
+    await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
+
+    await waitFor(() => {
+      expect(permissionSpy).toHaveBeenCalledWith({ origins: ["https://api-free.deepl.com/*"] });
+    });
+    const stored = (await chrome.storage.local.get("settings")).settings as TranslatorSettings;
+    expect(stored.profiles[0]).toMatchObject({
+      name: "DeepL Free",
+      providerType: "deepl",
+      presetId: "deepl-free",
+      baseURL: "https://api-free.deepl.com/v2/translate",
+      model: "",
+      apiKey: "deepl-key"
+    });
+  });
+
+  it("switches between saved profiles", async () => {
+    await chrome.storage.local.set({
+      settings: {
+        profiles: [
+          profile(),
+          profile({
+            id: "profile-deepl",
+            name: "DeepL",
+            providerType: "deepl",
+            presetId: "deepl-pro",
+            baseURL: "https://api.deepl.com/v2/translate",
+            model: "",
+            apiKey: "deepl-key"
+          })
+        ],
+        activeProfileId: "profile-openai"
+      } satisfies TranslatorSettings
+    });
+
+    render(<Options />);
+
+    await waitForSettingsForm();
+    await userEvent.click(screen.getByRole("button", { name: /DeepL DeepL API/ }));
+    await userEvent.click(screen.getByRole("button", { name: "设为当前" }));
+
+    await waitFor(async () => {
+      const stored = (await chrome.storage.local.get("settings")).settings as TranslatorSettings;
+      expect(stored.activeProfileId).toBe("profile-deepl");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("当前配置已切换。");
   });
 
   it("does not save when provider host permission is denied", async () => {
     asPromiseMock(vi.spyOn(chrome.permissions, "request")).mockResolvedValue(false);
     render(<Options />);
 
-    await userEvent.type(await waitForSettingsForm(), "https://api.openai.com/v1");
-    await userEvent.type(screen.getByLabelText("model"), "gpt-4.1-mini");
+    await waitForSettingsForm();
     await userEvent.type(screen.getByLabelText("apiKey"), "sk-test");
-    await userEvent.click(screen.getByRole("button", { name: "保存设置" }));
+    await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
 
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("未授予 provider 访问权限。");
@@ -64,9 +155,13 @@ describe("Options", () => {
   });
 
   it("clears the translation cache", async () => {
+    const settings: TranslatorSettings = {
+      profiles: [profile()],
+      activeProfileId: "profile-openai"
+    };
     await chrome.storage.local.set({
       [cacheStorageKey("a")]: "one",
-      settings: { baseURL: "https://api.openai.com/v1", model: "gpt-4.1-mini", apiKey: "sk-test" }
+      settings
     });
 
     render(<Options />);
@@ -76,8 +171,6 @@ describe("Options", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("缓存已清除。");
     });
-    expect(await chrome.storage.local.get(null)).toEqual({
-      settings: { baseURL: "https://api.openai.com/v1", model: "gpt-4.1-mini", apiKey: "sk-test" }
-    });
+    expect(await chrome.storage.local.get(null)).toEqual({ settings });
   });
 });

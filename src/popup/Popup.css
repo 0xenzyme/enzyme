@@ -83,6 +83,35 @@ body {
   margin-top: 14px;
 }
 
+.popup__provider {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.popup__provider select {
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  padding: 0 9px;
+  font: inherit;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.popup__provider select:disabled {
+  background: #f9fafb;
+  cursor: not-allowed;
+}
+
 .popup__button {
   width: 100%;
   min-height: 36px;

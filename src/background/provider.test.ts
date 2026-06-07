@@ -1,5 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { translateWithOpenAICompatible } from "./provider";
+import type { TranslatorProfile } from "../shared/types";
+import { translateWithDeepL, translateWithOpenAICompatible, translateWithProvider } from "./provider";
+
+function profile(overrides: Partial<TranslatorProfile> = {}): TranslatorProfile {
+  return {
+    id: "profile-test",
+    name: "Test",
+    providerType: "openai-compatible",
+    presetId: "custom",
+    baseURL: "https://api.example.com/v1",
+    model: "gpt-test",
+    apiKey: "secret",
+    note: "",
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides
+  };
+}
 
 describe("translateWithOpenAICompatible", () => {
   afterEach(() => {
@@ -19,7 +36,7 @@ describe("translateWithOpenAICompatible", () => {
     );
 
     const result = await translateWithOpenAICompatible(
-      { baseURL: "https://api.example.com/v1", model: "gpt-test", apiKey: "secret" },
+      profile(),
       ["Hello", "World"]
     );
 
@@ -48,7 +65,7 @@ describe("translateWithOpenAICompatible", () => {
 
     await expect(
       translateWithOpenAICompatible(
-        { baseURL: "https://api.example.com/v1", model: "gpt-test", apiKey: "bad" },
+        profile({ apiKey: "bad" }),
         ["Hello"]
       )
     ).rejects.toThrow("Provider request failed: 401 invalid api key");
@@ -67,9 +84,112 @@ describe("translateWithOpenAICompatible", () => {
 
     await expect(
       translateWithOpenAICompatible(
-        { baseURL: "https://api.example.com/v1", model: "gpt-test", apiKey: "secret" },
+        profile(),
         ["Hello", "World"]
       )
     ).rejects.toThrow("Provider response translation count did not match request count");
+  });
+});
+
+describe("translateWithDeepL", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("calls DeepL translate endpoint and parses translations", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          translations: [{ text: "你好" }, { text: "世界" }]
+        })
+      }))
+    );
+
+    const result = await translateWithDeepL(
+      profile({
+        providerType: "deepl",
+        presetId: "deepl-free",
+        baseURL: "https://api-free.deepl.com/v2/translate",
+        model: "",
+        apiKey: "deepl-key"
+      }),
+      ["Hello", "World"]
+    );
+
+    expect(result).toEqual(["你好", "世界"]);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api-free.deepl.com/v2/translate",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Authorization: "DeepL-Auth-Key deepl-key",
+          "Content-Type": "application/x-www-form-urlencoded"
+        }),
+        body: expect.any(URLSearchParams)
+      })
+    );
+
+    const requestBody = vi.mocked(fetch).mock.calls[0]?.[1]?.body as URLSearchParams;
+    expect(requestBody.getAll("text")).toEqual(["Hello", "World"]);
+    expect(requestBody.get("target_lang")).toBe("ZH-HANS");
+  });
+
+  it("throws a readable error when DeepL request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        text: async () => "authorization failed"
+      }))
+    );
+
+    await expect(
+      translateWithDeepL(
+        profile({
+          providerType: "deepl",
+          presetId: "deepl-pro",
+          baseURL: "https://api.deepl.com/v2/translate",
+          model: "",
+          apiKey: "bad"
+        }),
+        ["Hello"]
+      )
+    ).rejects.toThrow("DeepL request failed: 403 authorization failed");
+  });
+});
+
+describe("translateWithProvider", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("dispatches by provider type", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          translations: [{ text: "你好" }]
+        })
+      }))
+    );
+
+    await expect(
+      translateWithProvider(
+        profile({
+          providerType: "deepl",
+          presetId: "deepl-free",
+          baseURL: "https://api-free.deepl.com/v2/translate",
+          model: "",
+          apiKey: "deepl-key"
+        }),
+        ["Hello"]
+      )
+    ).resolves.toEqual(["你好"]);
   });
 });

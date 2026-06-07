@@ -1,10 +1,11 @@
 import { getCachedTranslation, putCachedTranslation, translationCacheKey } from "./cache";
-import { translateWithOpenAICompatible } from "./provider";
+import { translateWithProvider } from "./provider";
 import { hashText } from "../shared/hash";
-import { clearTranslationCache, getTranslatorSettings } from "../shared/storage";
+import { clearTranslationCache, getActiveTranslatorProfile } from "../shared/storage";
 import {
   TARGET_LANGUAGE,
   type BackgroundRequest,
+  type TranslatorProfile,
   type TranslationBatchResult
 } from "../shared/types";
 
@@ -32,13 +33,13 @@ async function startActiveTab(): Promise<void> {
 async function cachedResult(
   payload: TranslationBatchPayload,
   item: TranslationBatchPayload["items"][number],
-  model: string
+  providerKey: string
 ): Promise<TranslationBatchResult | undefined> {
   const key = translationCacheKey({
     pageUrl: payload.pageUrl,
     sourceText: item.sourceText,
     targetLang: TARGET_LANGUAGE,
-    model
+    model: providerKey
   });
   const cached = await getCachedTranslation(key);
 
@@ -52,9 +53,19 @@ async function cachedResult(
   };
 }
 
+function providerCacheKey(profile: TranslatorProfile): string {
+  return `${profile.providerType}:${profile.id}:${profile.model || profile.baseURL}`;
+}
+
+function isProfileComplete(profile: TranslatorProfile | undefined): profile is TranslatorProfile {
+  if (!profile?.baseURL || !profile.apiKey) return false;
+  if (profile.providerType === "openai-compatible" && !profile.model) return false;
+  return true;
+}
+
 async function translateBatch(payload: TranslationBatchPayload): Promise<TranslationBatchResult[]> {
-  const settings = await getTranslatorSettings();
-  if (!settings.baseURL || !settings.model || !settings.apiKey) {
+  const settings = await getActiveTranslatorProfile();
+  if (!isProfileComplete(settings)) {
     return payload.items.map((item) => ({
       id: item.id,
       sourceText: item.sourceText,
@@ -65,9 +76,10 @@ async function translateBatch(payload: TranslationBatchPayload): Promise<Transla
 
   const results = new Map<string, TranslationBatchResult>();
   const misses: TranslationBatchPayload["items"] = [];
+  const cacheKey = providerCacheKey(settings);
 
   for (const item of payload.items) {
-    const cached = await cachedResult(payload, item, settings.model);
+    const cached = await cachedResult(payload, item, cacheKey);
     if (cached) {
       results.set(item.id, cached);
     } else {
@@ -77,10 +89,7 @@ async function translateBatch(payload: TranslationBatchPayload): Promise<Transla
 
   if (misses.length > 0) {
     try {
-      const translated = await translateWithOpenAICompatible(
-        settings,
-        misses.map((item) => item.sourceText)
-      );
+      const translated = await translateWithProvider(settings, misses.map((item) => item.sourceText));
 
       await Promise.all(
         misses.map(async (item, index) => {
@@ -89,7 +98,7 @@ async function translateBatch(payload: TranslationBatchPayload): Promise<Transla
             pageUrl: payload.pageUrl,
             sourceText: item.sourceText,
             targetLang: TARGET_LANGUAGE,
-            model: settings.model
+            model: cacheKey
           });
 
           await putCachedTranslation({
@@ -99,7 +108,8 @@ async function translateBatch(payload: TranslationBatchPayload): Promise<Transla
             sourceText: item.sourceText,
             translatedText,
             targetLang: TARGET_LANGUAGE,
-            model: settings.model,
+            model: settings.model || settings.providerType,
+            providerKey: cacheKey,
             createdAt: Date.now()
           });
 

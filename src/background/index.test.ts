@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackgroundRequest } from "../shared/types";
+import type { BackgroundRequest, TranslatorProfile, TranslatorSettings } from "../shared/types";
 
 type MessageListener = (
   message: BackgroundRequest,
@@ -8,6 +8,26 @@ type MessageListener = (
 ) => boolean | undefined;
 
 const originalChrome = globalThis.chrome;
+
+function profile(overrides: Partial<TranslatorProfile> = {}): TranslatorProfile {
+  return {
+    id: "profile-openai",
+    name: "OpenAI",
+    providerType: "openai-compatible",
+    presetId: "openai",
+    baseURL: "https://api.openai.com/v1",
+    model: "gpt-4.1-mini",
+    apiKey: "sk-test",
+    note: "",
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides
+  };
+}
+
+async function saveSettings(settings: TranslatorSettings): Promise<void> {
+  await chrome.storage.local.set({ settings });
+}
 
 describe("background message routing", () => {
   let listener: MessageListener | undefined;
@@ -92,6 +112,55 @@ describe("background message routing", () => {
           fromCache: false
         }
       ]
+    });
+  });
+
+  it("translates with the active profile and writes provider-specific cache entries", async () => {
+    await saveSettings({
+      profiles: [profile()],
+      activeProfileId: "profile-openai"
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: "{\"translations\":[\"你好\"]}" } }]
+        })
+      }))
+    );
+
+    await expect(
+      dispatch({
+        type: "ENZYME_TRANSLATE_BATCH",
+        payload: {
+          pageUrl: "https://example.com/a",
+          items: [{ id: "block-1", sourceText: "Hello" }]
+        }
+      })
+    ).resolves.toEqual({
+      ok: true,
+      results: [
+        {
+          id: "block-1",
+          sourceText: "Hello",
+          translatedText: "你好",
+          fromCache: false
+        }
+      ]
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.openai.com/v1/chat/completions",
+      expect.any(Object)
+    );
+
+    const stored = await chrome.storage.local.get(null);
+    const cacheEntries = Object.entries(stored).filter(([key]) => key.startsWith("cache:"));
+    expect(cacheEntries).toHaveLength(1);
+    expect(cacheEntries[0]?.[1]).toMatchObject({
+      translatedText: "你好",
+      providerKey: "openai-compatible:profile-openai:gpt-4.1-mini"
     });
   });
 });

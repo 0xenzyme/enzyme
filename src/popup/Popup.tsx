@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import type { BackgroundRequest, ContentRequest, RuntimeStatus } from "../shared/types";
+import {
+  activeTranslatorProfile,
+  getTranslatorSettings,
+  setActiveTranslatorProfile
+} from "../shared/storage";
+import type {
+  BackgroundRequest,
+  ContentRequest,
+  RuntimeStatus,
+  TranslatorProfile,
+  TranslatorSettings
+} from "../shared/types";
 import "./Popup.css";
 
 interface ContentResponse {
@@ -60,11 +71,16 @@ async function sendContentMessage(message: ContentRequest): Promise<ContentRespo
 
 export function Popup() {
   const [status, setStatus] = useState<RuntimeStatus | null>(null);
+  const [settings, setSettings] = useState<TranslatorSettings>({
+    profiles: [],
+    activeProfileId: null
+  });
   const [notice, setNotice] = useState<Notice>({
     tone: "neutral",
     text: "点击翻译当前页开始。"
   });
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const activeProfile = activeTranslatorProfile(settings);
 
   async function refreshStatus(quiet = false): Promise<RuntimeStatus | null> {
     try {
@@ -85,6 +101,7 @@ export function Popup() {
 
   useEffect(() => {
     void refreshStatus(true);
+    void getTranslatorSettings().then(setSettings);
   }, []);
 
   async function runAction(actionId: string, action: () => Promise<void>): Promise<void> {
@@ -103,6 +120,11 @@ export function Popup() {
 
   async function startTranslation(): Promise<void> {
     await runAction("start", async () => {
+      if (!activeProfile) {
+        setNotice({ tone: "warning", text: "请先在设置里添加 provider 配置。" });
+        return;
+      }
+
       const request = { type: "ENZYME_START_ACTIVE_TAB" } satisfies BackgroundRequest;
       const response = (await chrome.runtime.sendMessage(request)) as BackgroundResponse | undefined;
       if (response?.ok === false) throw new Error(response.error ?? "无法启动翻译。");
@@ -148,6 +170,23 @@ export function Popup() {
     chrome.runtime.openOptionsPage();
   }
 
+  async function switchProfile(profileId: string): Promise<void> {
+    await runAction("switch-profile", async () => {
+      const nextSettings = await setActiveTranslatorProfile(profileId);
+      const nextProfile = activeTranslatorProfile(nextSettings);
+      setSettings(nextSettings);
+      setNotice({
+        tone: "success",
+        text: nextProfile ? `已切换到 ${nextProfile.name}。` : "当前配置已切换。"
+      });
+    });
+  }
+
+  function providerLabel(profile: TranslatorProfile): string {
+    if (profile.providerType === "deepl") return `${profile.name} · DeepL`;
+    return `${profile.name} · ${profile.model || "未填写 model"}`;
+  }
+
   const hasConnectedPage = status !== null;
   const isBusy = busyAction !== null;
   const canPauseOrResume = isPauseAvailable(status) || isResumeAvailable(status);
@@ -164,10 +203,27 @@ export function Popup() {
         </span>
       </header>
 
+      <label className="popup__provider">
+        <span>当前配置</span>
+        <select
+          aria-label="当前配置"
+          disabled={isBusy || settings.profiles.length === 0}
+          value={settings.activeProfileId ?? ""}
+          onChange={(event) => void switchProfile(event.target.value)}
+        >
+          {settings.profiles.length === 0 ? <option value="">未配置</option> : null}
+          {settings.profiles.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {providerLabel(profile)}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <section className="popup__actions" aria-label="当前页操作">
         <button
           className="popup__button popup__button--primary"
-          disabled={isBusy}
+          disabled={isBusy || !activeProfile}
           type="button"
           onClick={() => void startTranslation()}
         >

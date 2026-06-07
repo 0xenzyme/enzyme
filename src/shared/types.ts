@@ -8,10 +8,33 @@ export type TranslationStatus =
   | "complete"
   | "partial-failure";
 
-export interface TranslatorSettings {
+export type ProviderType = "openai-compatible" | "deepl";
+
+export type ProviderPresetId =
+  | "kimi-global"
+  | "kimi-cn"
+  | "glm"
+  | "openai"
+  | "deepl-pro"
+  | "deepl-free"
+  | "custom";
+
+export interface TranslatorProfile {
+  id: string;
+  name: string;
+  providerType: ProviderType;
+  presetId: ProviderPresetId;
   baseURL: string;
   model: string;
   apiKey: string;
+  note: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface TranslatorSettings {
+  profiles: TranslatorProfile[];
+  activeProfileId: string | null;
 }
 
 export interface TranslationCacheEntry {
@@ -22,6 +45,7 @@ export interface TranslationCacheEntry {
   translatedText: string;
   targetLang: typeof TARGET_LANGUAGE;
   model: string;
+  providerKey: string;
   createdAt: number;
 }
 

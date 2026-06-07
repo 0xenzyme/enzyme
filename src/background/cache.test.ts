@@ -50,6 +50,7 @@ describe("translation cache", () => {
       translatedText: "你好，世界",
       targetLang: "zh-CN",
       model: "gpt-test",
+      providerKey: "openai-compatible:profile-openai:gpt-test",
       createdAt: 1
     });
 
