@@ -9,7 +9,13 @@ import {
   upsertTranslatorProfile
 } from "../shared/storage";
 import { PROVIDER_PRESETS, profileFromPreset, providerPresetById } from "../shared/providerPresets";
-import type { ProviderPresetId, TranslatorProfile, TranslatorSettings } from "../shared/types";
+import type {
+  BackgroundRequest,
+  ProviderConnectionTestResult,
+  ProviderPresetId,
+  TranslatorProfile,
+  TranslatorSettings
+} from "../shared/types";
 import { APP_VERSION } from "../shared/version";
 import "./Options.css";
 
@@ -19,6 +25,12 @@ type EditableProfileField = "name" | "note" | "baseURL" | "model" | "apiKey";
 interface FormMessage {
   tone: MessageTone;
   text: string;
+}
+
+interface TestProviderResponse {
+  ok?: boolean;
+  result?: ProviderConnectionTestResult;
+  error?: string;
 }
 
 const EMPTY_SETTINGS: TranslatorSettings = {
@@ -52,12 +64,29 @@ function profileSubtitle(profile: TranslatorProfile): string {
   return profile.model || "未填写 model";
 }
 
+function connectionMessage(result: ProviderConnectionTestResult): FormMessage {
+  if (result.ok) {
+    return {
+      tone: "success",
+      text: `连接成功：${result.requestURL}`
+    };
+  }
+
+  const status = result.status ? `HTTP ${result.status}` : "请求失败";
+  const detail = result.responseBody ?? result.error ?? "未知错误";
+  return {
+    tone: "error",
+    text: `测试失败：${result.requestURL}，${status}，${detail}`
+  };
+}
+
 export function Options() {
   const [settings, setSettings] = useState<TranslatorSettings>(EMPTY_SETTINGS);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [draft, setDraft] = useState<TranslatorProfile>(() => createProfile("kimi-global"));
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [message, setMessage] = useState<FormMessage>({
     tone: "neutral",
@@ -171,6 +200,44 @@ export function Options() {
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     await saveDraft(false);
+  }
+
+  async function testConnection(): Promise<void> {
+    const nextProfile = normalizeProfile(draft);
+
+    if (!isComplete(nextProfile)) {
+      setMessage({
+        tone: "error",
+        text: isDeepL ? "请填写配置名称、baseURL 和 API Key。" : "请填写配置名称、baseURL、model 和 API Key。"
+      });
+      return;
+    }
+
+    setIsTesting(true);
+    try {
+      const granted = await requestProviderHostPermission(nextProfile.baseURL);
+      if (!granted) {
+        setMessage({ tone: "error", text: "未授予 provider 访问权限。" });
+        return;
+      }
+
+      const request = {
+        type: "ENZYME_TEST_PROVIDER",
+        payload: { profile: nextProfile }
+      } satisfies BackgroundRequest;
+      const response = (await chrome.runtime.sendMessage(request)) as TestProviderResponse | undefined;
+      if (response?.ok === false) throw new Error(response.error ?? "测试连接失败。");
+      if (!response?.result) throw new Error("测试连接没有返回结果。");
+
+      setMessage(connectionMessage(response.result));
+    } catch (error) {
+      setMessage({
+        tone: "error",
+        text: error instanceof Error ? error.message : "测试连接失败。"
+      });
+    } finally {
+      setIsTesting(false);
+    }
   }
 
   async function activateProfile(profileId = draft.id): Promise<void> {
@@ -367,6 +434,14 @@ export function Options() {
                 onClick={() => void saveDraft(true)}
               >
                 保存并设为当前
+              </button>
+              <button
+                className="options__button"
+                disabled={isSaving || isTesting}
+                type="button"
+                onClick={() => void testConnection()}
+              >
+                {isTesting ? "测试中..." : "测试连接"}
               </button>
               <button
                 className="options__button"

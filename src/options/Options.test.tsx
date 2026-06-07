@@ -154,6 +154,45 @@ describe("Options", () => {
     expect(await chrome.storage.local.get("settings")).toEqual({ settings: undefined });
   });
 
+  it("tests the current draft provider and shows diagnostic request details", async () => {
+    const permissionSpy = vi.spyOn(chrome.permissions, "request");
+    const sendMessageSpy = vi.spyOn(chrome.runtime, "sendMessage");
+    asPromiseMock(permissionSpy).mockResolvedValue(true);
+    asPromiseMock(sendMessageSpy).mockResolvedValue({
+      ok: true,
+      result: {
+        ok: false,
+        requestURL: "https://api.moonshot.ai/v1/chat/completions",
+        status: 404,
+        responseBody: "not found"
+      }
+    });
+    render(<Options />);
+
+    await waitForSettingsForm();
+    await userEvent.type(screen.getByLabelText("apiKey"), "kimi-key");
+    await userEvent.click(screen.getByRole("button", { name: "测试连接" }));
+
+    await waitFor(() => {
+      expect(permissionSpy).toHaveBeenCalledWith({ origins: ["https://api.moonshot.ai/*"] });
+    });
+    expect(sendMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "ENZYME_TEST_PROVIDER",
+        payload: {
+          profile: expect.objectContaining({
+            baseURL: "https://api.moonshot.ai/v1",
+            model: "kimi-k2.6",
+            apiKey: "kimi-key"
+          })
+        }
+      })
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "测试失败：https://api.moonshot.ai/v1/chat/completions，HTTP 404，not found"
+    );
+  });
+
   it("clears the translation cache", async () => {
     const settings: TranslatorSettings = {
       profiles: [profile()],
@@ -177,6 +216,6 @@ describe("Options", () => {
   it("shows the extension version", async () => {
     render(<Options />);
 
-    expect(await screen.findByText("v0.1.1")).toBeInTheDocument();
+    expect(await screen.findByText("v0.1.2")).toBeInTheDocument();
   });
 });

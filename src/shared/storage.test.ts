@@ -62,7 +62,7 @@ describe("translator settings storage", () => {
     });
   });
 
-  it("migrates saved Kimi profiles from the deprecated Moonshot endpoint", async () => {
+  it("migrates saved Kimi profiles away from the broken kimi.com v1 endpoint", async () => {
     await chrome.storage.local.set({
       settings: {
         profiles: [
@@ -71,9 +71,9 @@ describe("translator settings storage", () => {
             name: "Kimi",
             providerType: "openai-compatible",
             presetId: "kimi-global",
-            baseURL: "https://api.moonshot.ai/v1",
+            baseURL: "https://api.kimi.com/v1",
             model: "kimi-k2.6",
-            note: "Kimi international endpoint"
+            note: "Kimi API endpoint"
           })
         ],
         activeProfileId: "profile-kimi"
@@ -84,13 +84,13 @@ describe("translator settings storage", () => {
 
     expect(settings.profiles[0]).toMatchObject({
       id: "profile-kimi",
-      baseURL: "https://api.kimi.com/v1",
+      baseURL: "https://api.moonshot.ai/v1",
       model: "kimi-k2.6",
       note: "Kimi API endpoint"
     });
     await expect(chrome.storage.local.get("settings")).resolves.toMatchObject({
       settings: {
-        profiles: [expect.objectContaining({ baseURL: "https://api.kimi.com/v1" })]
+        profiles: [expect.objectContaining({ baseURL: "https://api.moonshot.ai/v1" })]
       }
     });
   });

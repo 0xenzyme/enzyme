@@ -34,7 +34,8 @@ npm run build
 
 options 页面内置以下供应商预设：
 
-- `Kimi`：预填 `https://api.kimi.com/v1` 和 `kimi-k2.6`。
+- `Kimi`：预填 `https://api.moonshot.ai/v1` 和 `kimi-k2.6`。
+- `Kimi Code`：预填 `https://api.kimi.com/coding/v1` 和 `kimi-for-coding`。
 - `Kimi CN`：预填 `https://api.moonshot.cn/v1` 和 `kimi-k2.6`。
 - `GLM`：预填 `https://api.z.ai/api/paas/v4/` 和 `glm-4.6`。
 - `OpenAI`：预填 `https://api.openai.com/v1` 和 `gpt-4.1-mini`。
@@ -42,7 +43,7 @@ options 页面内置以下供应商预设：
 - `DeepL Free`：预填 `https://api-free.deepl.com/v2/translate`，不需要填写 `model`。
 - `Custom`：用于其它 OpenAI-compatible endpoint。
 
-每个配置可以单独填写名称、备注、`baseURL`、`model` 和 `apiKey`。DeepL 配置只需要名称、`baseURL` 和 `apiKey`。点击“保存并设为当前”后，Chrome 会请求对应 provider origin 的访问权限。API Key 只保存在本地浏览器扩展存储中。
+每个配置可以单独填写名称、备注、`baseURL`、`model` 和 `apiKey`。DeepL 配置只需要名称、`baseURL` 和 `apiKey`。点击“测试连接”可以直接验证当前草稿配置，并显示实际请求 URL、HTTP 状态和 provider 返回内容。点击“保存并设为当前”后，Chrome 会请求对应 provider origin 的访问权限。API Key 只保存在本地浏览器扩展存储中。
 
 popup 的“当前配置”下拉框可以快速切换已保存配置。options 页面也提供“清除缓存”。
 

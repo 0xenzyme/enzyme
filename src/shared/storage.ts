@@ -1,5 +1,5 @@
 import type { TranslatorProfile, TranslatorSettings } from "./types";
-import { KIMI_BASE_URL, KIMI_LEGACY_BASE_URLS } from "./providerPresets";
+import { KIMI_BASE_URL, KIMI_BROKEN_BASE_URLS } from "./providerPresets";
 
 const SETTINGS_KEY = "settings";
 const CACHE_PREFIX = "cache:";
@@ -60,7 +60,7 @@ function migrateLegacySettings(legacy: LegacyTranslatorSettings): TranslatorSett
 function normalizeStoredProfile(profile: TranslatorProfile): TranslatorProfile {
   if (
     profile.presetId === "kimi-global" &&
-    KIMI_LEGACY_BASE_URLS.some((baseURL) => baseURL === profile.baseURL)
+    KIMI_BROKEN_BASE_URLS.some((baseURL) => baseURL === profile.baseURL)
   ) {
     return {
       ...profile,

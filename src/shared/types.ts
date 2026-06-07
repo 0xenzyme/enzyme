@@ -12,6 +12,7 @@ export type ProviderType = "openai-compatible" | "deepl";
 
 export type ProviderPresetId =
   | "kimi-global"
+  | "kimi-code"
   | "kimi-cn"
   | "glm"
   | "openai"
@@ -75,9 +76,19 @@ export interface TranslationBatchResult {
   fromCache: boolean;
 }
 
+export interface ProviderConnectionTestResult {
+  ok: boolean;
+  requestURL: string;
+  status?: number;
+  translatedText?: string;
+  error?: string;
+  responseBody?: string;
+}
+
 export type BackgroundRequest =
   | { type: "ENZYME_START_ACTIVE_TAB" }
   | { type: "ENZYME_TRANSLATE_BATCH"; payload: TranslationBatchRequest }
+  | { type: "ENZYME_TEST_PROVIDER"; payload: { profile: TranslatorProfile } }
   | { type: "ENZYME_CLEAR_CACHE" };
 
 export type ContentRequest =

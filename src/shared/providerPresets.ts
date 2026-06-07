@@ -1,7 +1,7 @@
 import type { ProviderPresetId, ProviderType, TranslatorProfile } from "./types";
 
-export const KIMI_BASE_URL = "https://api.kimi.com/v1";
-export const KIMI_LEGACY_BASE_URLS = ["https://api.moonshot.ai/v1"] as const;
+export const KIMI_BASE_URL = "https://api.moonshot.ai/v1";
+export const KIMI_BROKEN_BASE_URLS = ["https://api.kimi.com/v1"] as const;
 
 export interface ProviderPreset {
   id: ProviderPresetId;
@@ -20,6 +20,14 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     baseURL: KIMI_BASE_URL,
     model: "kimi-k2.6",
     note: "Kimi API endpoint"
+  },
+  {
+    id: "kimi-code",
+    name: "Kimi Code",
+    providerType: "openai-compatible",
+    baseURL: "https://api.kimi.com/coding/v1",
+    model: "kimi-for-coding",
+    note: "Kimi Code OpenAI-compatible endpoint"
   },
   {
     id: "kimi-cn",

@@ -163,4 +163,31 @@ describe("background message routing", () => {
       providerKey: "openai-compatible:profile-openai:gpt-4.1-mini"
     });
   });
+
+  it("tests a provider profile and returns diagnostic request details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 404,
+        text: async () => "<html>not found</html>"
+      }))
+    );
+
+    await expect(
+      dispatch({
+        type: "ENZYME_TEST_PROVIDER",
+        payload: { profile: profile() }
+      })
+    ).resolves.toEqual({
+      ok: true,
+      result: {
+        ok: false,
+        requestURL: "https://api.openai.com/v1/chat/completions",
+        status: 404,
+        error: "Provider request failed: 404 <html>not found</html>",
+        responseBody: "<html>not found</html>"
+      }
+    });
+  });
 });

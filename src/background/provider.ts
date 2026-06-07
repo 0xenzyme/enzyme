@@ -1,11 +1,37 @@
-import type { TranslatorProfile } from "../shared/types";
+import type { ProviderConnectionTestResult, TranslatorProfile } from "../shared/types";
 
 interface ChatCompletionResponse {
   choices?: Array<{ message?: { content?: string } }>;
 }
 
-function completionURL(baseURL: string): string {
-  return `${baseURL.replace(/\/+$/, "")}/chat/completions`;
+class ProviderRequestError extends Error {
+  constructor(
+    messagePrefix: string,
+    readonly requestURL: string,
+    readonly status: number,
+    readonly responseBody: string
+  ) {
+    super(`${messagePrefix}: ${status} ${responseBody}`);
+  }
+}
+
+function compactBody(body: string): string {
+  return body.replace(/\s+/g, " ").trim().slice(0, 600);
+}
+
+async function responseErrorBody(response: Response): Promise<string> {
+  return compactBody(await response.text());
+}
+
+export function completionURL(baseURL: string): string {
+  const trimmed = baseURL.replace(/\/+$/, "");
+  if (trimmed.endsWith("/chat/completions")) return trimmed;
+  return `${trimmed}/chat/completions`;
+}
+
+function providerRequestURL(settings: TranslatorProfile): string {
+  if (settings.providerType === "deepl") return settings.baseURL;
+  return completionURL(settings.baseURL);
 }
 
 function parseTranslationContent(content: string, expectedCount: number): string[] {
@@ -27,8 +53,9 @@ export async function translateWithOpenAICompatible(
   texts: string[]
 ): Promise<string[]> {
   if (texts.length === 0) return [];
+  const requestURL = completionURL(settings.baseURL);
 
-  const response = await fetch(completionURL(settings.baseURL), {
+  const response = await fetch(requestURL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${settings.apiKey}`,
@@ -56,7 +83,12 @@ export async function translateWithOpenAICompatible(
   });
 
   if (!response.ok) {
-    throw new Error(`Provider request failed: ${response.status} ${await response.text()}`);
+    throw new ProviderRequestError(
+      "Provider request failed",
+      requestURL,
+      response.status,
+      await responseErrorBody(response)
+    );
   }
 
   const data = (await response.json()) as ChatCompletionResponse;
@@ -88,12 +120,13 @@ export async function translateWithDeepL(
   texts: string[]
 ): Promise<string[]> {
   if (texts.length === 0) return [];
+  const requestURL = settings.baseURL;
 
   const body = new URLSearchParams();
   for (const text of texts) body.append("text", text);
   body.set("target_lang", "ZH-HANS");
 
-  const response = await fetch(settings.baseURL, {
+  const response = await fetch(requestURL, {
     method: "POST",
     headers: {
       Authorization: `DeepL-Auth-Key ${settings.apiKey}`,
@@ -103,7 +136,12 @@ export async function translateWithDeepL(
   });
 
   if (!response.ok) {
-    throw new Error(`DeepL request failed: ${response.status} ${await response.text()}`);
+    throw new ProviderRequestError(
+      "DeepL request failed",
+      requestURL,
+      response.status,
+      await responseErrorBody(response)
+    );
   }
 
   return parseDeepLResponse((await response.json()) as DeepLResponse, texts.length);
@@ -115,4 +153,35 @@ export async function translateWithProvider(
 ): Promise<string[]> {
   if (settings.providerType === "deepl") return translateWithDeepL(settings, texts);
   return translateWithOpenAICompatible(settings, texts);
+}
+
+export async function testProviderConnection(
+  settings: TranslatorProfile
+): Promise<ProviderConnectionTestResult> {
+  const requestURL = providerRequestURL(settings);
+
+  try {
+    const [translatedText] = await translateWithProvider(settings, ["Connection test"]);
+    return {
+      ok: true,
+      requestURL,
+      translatedText
+    };
+  } catch (error) {
+    if (error instanceof ProviderRequestError) {
+      return {
+        ok: false,
+        requestURL: error.requestURL,
+        status: error.status,
+        error: error.message,
+        responseBody: error.responseBody
+      };
+    }
+
+    return {
+      ok: false,
+      requestURL,
+      error: error instanceof Error ? error.message : "unknown-provider-error"
+    };
+  }
 }

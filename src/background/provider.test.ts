@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TranslatorProfile } from "../shared/types";
-import { translateWithDeepL, translateWithOpenAICompatible, translateWithProvider } from "./provider";
+import {
+  completionURL,
+  testProviderConnection,
+  translateWithDeepL,
+  translateWithOpenAICompatible,
+  translateWithProvider
+} from "./provider";
 
 function profile(overrides: Partial<TranslatorProfile> = {}): TranslatorProfile {
   return {
@@ -63,6 +69,12 @@ describe("translateWithOpenAICompatible", () => {
     expect(requestBody.messages[1]?.content).toContain("translations");
   });
 
+  it("accepts a full chat completions URL without appending the path twice", () => {
+    expect(completionURL("https://api.example.com/v1/chat/completions")).toBe(
+      "https://api.example.com/v1/chat/completions"
+    );
+  });
+
   it("throws a readable error when provider request fails", async () => {
     vi.stubGlobal(
       "fetch",
@@ -98,6 +110,50 @@ describe("translateWithOpenAICompatible", () => {
         ["Hello", "World"]
       )
     ).rejects.toThrow("Provider response translation count did not match request count");
+  });
+});
+
+describe("testProviderConnection", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the request URL and status when a provider test fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 404,
+        text: async () => "<html>\n  <body>not found</body>\n</html>"
+      }))
+    );
+
+    await expect(testProviderConnection(profile())).resolves.toEqual({
+      ok: false,
+      requestURL: "https://api.example.com/v1/chat/completions",
+      status: 404,
+      error: "Provider request failed: 404 <html> <body>not found</body> </html>",
+      responseBody: "<html> <body>not found</body> </html>"
+    });
+  });
+
+  it("returns success when the provider translates the test text", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          choices: [{ message: { content: "{\"translations\":[\"连接测试\"]}" } }]
+        })
+      }))
+    );
+
+    await expect(testProviderConnection(profile())).resolves.toEqual({
+      ok: true,
+      requestURL: "https://api.example.com/v1/chat/completions",
+      translatedText: "连接测试"
+    });
   });
 });
 

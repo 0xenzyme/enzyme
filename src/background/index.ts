@@ -1,5 +1,5 @@
 import { getCachedTranslation, putCachedTranslation, translationCacheKey } from "./cache";
-import { translateWithProvider } from "./provider";
+import { testProviderConnection, translateWithProvider } from "./provider";
 import { hashText } from "../shared/hash";
 import { clearTranslationCache, getActiveTranslatorProfile } from "../shared/storage";
 import {
@@ -155,6 +155,11 @@ chrome.runtime.onMessage.addListener((message: BackgroundRequest, _sender, sendR
 
     if (message.type === "ENZYME_TRANSLATE_BATCH") {
       sendResponse({ ok: true, results: await translateBatch(message.payload) });
+      return;
+    }
+
+    if (message.type === "ENZYME_TEST_PROVIDER") {
+      sendResponse({ ok: true, result: await testProviderConnection(message.payload.profile) });
       return;
     }
 
