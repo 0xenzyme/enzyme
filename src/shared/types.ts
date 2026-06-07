@@ -1,0 +1,65 @@
+export const TARGET_LANGUAGE = "zh-CN";
+
+export type TranslationStatus =
+  | "idle"
+  | "missing-config"
+  | "running"
+  | "paused"
+  | "complete"
+  | "partial-failure";
+
+export interface TranslatorSettings {
+  baseURL: string;
+  model: string;
+  apiKey: string;
+}
+
+export interface TranslationCacheEntry {
+  key: string;
+  pageUrl: string;
+  sourceHash: string;
+  sourceText: string;
+  translatedText: string;
+  targetLang: typeof TARGET_LANGUAGE;
+  model: string;
+  createdAt: number;
+}
+
+export interface RuntimeStatus {
+  status: TranslationStatus;
+  total: number;
+  translated: number;
+  failed: number;
+  hidden: boolean;
+}
+
+export interface TranslationBatchItem {
+  id: string;
+  sourceText: string;
+}
+
+export interface TranslationBatchRequest {
+  pageUrl: string;
+  items: TranslationBatchItem[];
+}
+
+export interface TranslationBatchResult {
+  id: string;
+  sourceText: string;
+  translatedText?: string;
+  error?: string;
+  fromCache: boolean;
+}
+
+export type BackgroundRequest =
+  | { type: "ENZYME_START_ACTIVE_TAB" }
+  | { type: "ENZYME_TRANSLATE_BATCH"; payload: TranslationBatchRequest }
+  | { type: "ENZYME_CLEAR_CACHE" };
+
+export type ContentRequest =
+  | { type: "ENZYME_START_TRANSLATION" }
+  | { type: "ENZYME_PAUSE_TRANSLATION" }
+  | { type: "ENZYME_RESUME_TRANSLATION" }
+  | { type: "ENZYME_CLEAR_TRANSLATIONS" }
+  | { type: "ENZYME_RETRY_FAILED" }
+  | { type: "ENZYME_GET_STATUS" };
