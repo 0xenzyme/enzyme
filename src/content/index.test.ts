@@ -65,6 +65,7 @@ describe("content script entrypoint", () => {
       clear: vi.fn(),
       retryFailed: vi.fn().mockResolvedValue(undefined),
       toggleHidden: vi.fn(),
+      dispose: vi.fn(),
       status: vi.fn(idleStatus)
     } satisfies ContentRuntime;
     window.__enzymeImmersiveTranslatorRuntime = runtime;

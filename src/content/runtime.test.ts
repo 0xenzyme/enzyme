@@ -18,6 +18,15 @@ function clickText(text: string): void {
   element.click();
 }
 
+async function waitForBodyText(text: string): Promise<void> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (document.body.textContent?.includes(text)) return;
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+  }
+
+  throw new Error(`Timed out waiting for body text: ${text}`);
+}
+
 interface TranslateMessage {
   payload: {
     items: TranslationBatchItem[];
@@ -58,7 +67,9 @@ function mockSendMessage(handler: (message: TranslateMessage) => Promise<unknown
 describe("createContentRuntime", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     document.body.innerHTML = "";
+    window.history.replaceState({}, "", "/");
   });
 
   it("starts, scans blocks, and renders translated text", async () => {
@@ -128,6 +139,95 @@ describe("createContentRuntime", () => {
 
     expect(translation).not.toHaveAttribute("hidden");
     expect(runtime.status().hidden).toBe(false);
+  });
+
+  it("starts translation from the idle toolbar action", async () => {
+    document.body.innerHTML = `<article><p>${paragraph()}</p></article>`;
+    mockSendMessage(translatedResponse("从悬浮窗启动。"));
+
+    const runtime = createContentRuntime({ observeViewport: false });
+
+    (document.querySelector("[data-enzyme-toolbar='true']") as HTMLElement).click();
+    clickText("翻译当前页");
+    await waitForBodyText("从悬浮窗启动。");
+
+    expect(document.body).toHaveTextContent("从悬浮窗启动。");
+    expect(runtime.status()).toMatchObject({
+      status: "complete",
+      total: 1,
+      translated: 1
+    });
+  });
+
+  it("resets counters when starting after a same-tab URL change", async () => {
+    document.body.innerHTML = `<article><p>${paragraph()}</p></article>`;
+    const sendMessage = mockSendMessage(translatedResponse("第一页译文。"));
+    sendMessage.mockImplementationOnce(((message: unknown) =>
+      translatedResponse("第一页译文。")(message as TranslateMessage)) as Parameters<
+      typeof sendMessage.mockImplementationOnce
+    >[0]);
+    sendMessage.mockImplementationOnce(((message: unknown) =>
+      translatedResponse("第二页译文。")(message as TranslateMessage)) as Parameters<
+      typeof sendMessage.mockImplementationOnce
+    >[0]);
+
+    const runtime = createContentRuntime({ observeViewport: false });
+    await runtime.start();
+    expect(runtime.status()).toMatchObject({ total: 1, translated: 1 });
+
+    window.history.pushState({}, "", "/second-page");
+    document.body.innerHTML = `<article><p>${paragraph()} This sentence changes the second page enough.</p></article>`;
+
+    await runtime.start();
+
+    expect(runtime.status()).toMatchObject({
+      status: "complete",
+      total: 1,
+      translated: 1,
+      failed: 0
+    });
+    expect(sendMessage).toHaveBeenLastCalledWith({
+      type: "ENZYME_TRANSLATE_BATCH",
+      payload: {
+        pageUrl: window.location.href,
+        items: [
+          {
+            id: expect.any(String),
+            sourceText: `${paragraph()} This sentence changes the second page enough.`
+          }
+        ]
+      }
+    });
+  });
+
+  it("resets toolbar counters automatically after a same-tab URL change", async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<article><p>${paragraph()}</p></article>`;
+    mockSendMessage(translatedResponse("第一页译文。"));
+
+    const runtime = createContentRuntime({
+      observeViewport: false,
+      observeLocation: true,
+      locationCheckIntervalMs: 25
+    });
+    await runtime.start();
+
+    const root = document.querySelector("[data-enzyme-toolbar='true']") as HTMLElement;
+    expect(root).toHaveTextContent("1/1");
+
+    window.history.pushState({}, "", "/third-page");
+    vi.advanceTimersByTime(25);
+    await Promise.resolve();
+
+    expect(runtime.status()).toMatchObject({
+      status: "idle",
+      total: 0,
+      translated: 0,
+      failed: 0
+    });
+    expect(root).toHaveTextContent("0/0");
+
+    runtime.dispose();
   });
 
   it("retries failed items", async () => {

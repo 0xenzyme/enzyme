@@ -15,6 +15,8 @@ import { createToolbar } from "./toolbar/toolbar";
 
 interface RuntimeOptions {
   observeViewport?: boolean;
+  observeLocation?: boolean;
+  locationCheckIntervalMs?: number;
 }
 
 interface TranslateBatchResponse {
@@ -30,6 +32,7 @@ export interface ContentRuntime {
   clear(): void;
   retryFailed(): Promise<void>;
   toggleHidden(): void;
+  dispose(): void;
   status(): RuntimeStatus;
 }
 
@@ -52,15 +55,21 @@ function responseError(items: TranslationBatchItem[], message: string): Translat
 
 export function createContentRuntime(options: RuntimeOptions = {}): ContentRuntime {
   const shouldObserveViewport = options.observeViewport ?? true;
+  const shouldObserveLocation = options.observeLocation ?? shouldObserveViewport;
   const blocks = new Map<string, TextBlock>();
   const blocksByElement = new WeakMap<Element, TextBlock>();
   let hidden = false;
   let generation = 0;
   let status: RuntimeStatus = INITIAL_STATUS;
+  let pageUrl = window.location.href;
   let observer: IntersectionObserver | undefined;
+  let locationTimer: number | undefined;
   let queue: TranslationQueue;
 
   const toolbar = createToolbar({
+    onStart: () => {
+      void start();
+    },
     onPause: () => queue.pause(),
     onResume: () => queue.resume(),
     onClear: () => clear(),
@@ -159,7 +168,33 @@ export function createContentRuntime(options: RuntimeOptions = {}): ContentRunti
     if (options.observeViewport === false) await queue.flushForTests();
   }
 
+  function resetForPageChange(): void {
+    const nextPageUrl = window.location.href;
+    if (nextPageUrl === pageUrl) return;
+
+    pageUrl = nextPageUrl;
+    clear();
+  }
+
+  function startLocationObserver(): void {
+    if (!shouldObserveLocation || typeof window.setInterval !== "function") return;
+
+    locationTimer = window.setInterval(
+      resetForPageChange,
+      options.locationCheckIntervalMs ?? 800
+    );
+  }
+
+  function stopLocationObserver(): void {
+    if (typeof locationTimer !== "number") return;
+
+    window.clearInterval(locationTimer);
+    locationTimer = undefined;
+  }
+
   async function start(): Promise<void> {
+    resetForPageChange();
+
     const found = collectTextBlocks(document.body);
     const eagerItems: TextBlock[] = [];
 
@@ -207,8 +242,15 @@ export function createContentRuntime(options: RuntimeOptions = {}): ContentRunti
     setStatus(queue.snapshot());
   }
 
+  function dispose(): void {
+    stopLocationObserver();
+    observer?.disconnect();
+    toolbar.remove();
+  }
+
   queue = createQueue(generation);
   observer = createObserver();
+  startLocationObserver();
   toolbar.update(status);
 
   return {
@@ -218,6 +260,7 @@ export function createContentRuntime(options: RuntimeOptions = {}): ContentRunti
     clear,
     retryFailed,
     toggleHidden,
+    dispose,
     status: () => status
   };
 }

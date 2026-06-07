@@ -248,6 +248,6 @@ describe("Options", () => {
   it("shows the extension version", async () => {
     render(<Options />);
 
-    expect(await screen.findByText("v0.1.6")).toBeInTheDocument();
+    expect(await screen.findByText("v0.1.7")).toBeInTheDocument();
   });
 });

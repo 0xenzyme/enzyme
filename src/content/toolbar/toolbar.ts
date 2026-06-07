@@ -1,6 +1,7 @@
 import type { RuntimeStatus } from "../../shared/types";
 
 interface ToolbarActions {
+  onStart(): void;
   onPause(): void;
   onResume(): void;
   onClear(): void;
@@ -160,6 +161,11 @@ export function createToolbar(actions: ToolbarActions): ToolbarHandle {
     }
 
     if (!expanded) return;
+
+    if (currentStatus.status === "idle" || currentStatus.status === "missing-config") {
+      root.append(actionButton("翻译当前页", actions.onStart));
+      return;
+    }
 
     root.append(
       actionButton(currentStatus.status === "paused" ? "继续" : "暂停", () => {

@@ -18,11 +18,12 @@ describe("createToolbar", () => {
     document.body.innerHTML = "";
   });
 
-  it("renders status capsule and expands actions", () => {
-    const actions = {
-      onPause: vi.fn(),
-      onResume: vi.fn(),
-      onClear: vi.fn(),
+	  it("renders status capsule and expands actions", () => {
+	    const actions = {
+	      onStart: vi.fn(),
+	      onPause: vi.fn(),
+	      onResume: vi.fn(),
+	      onClear: vi.fn(),
       onRetry: vi.fn(),
       onToggleHidden: vi.fn()
     };
@@ -51,14 +52,45 @@ describe("createToolbar", () => {
 
     clickText("暂停");
 
-    expect(actions.onPause).toHaveBeenCalledTimes(1);
-  });
+	    expect(actions.onPause).toHaveBeenCalledTimes(1);
+	  });
 
-  it("renders resume, retry, and hidden actions from current status", () => {
-    const actions = {
-      onPause: vi.fn(),
-      onResume: vi.fn(),
-      onClear: vi.fn(),
+	  it("renders a start action while idle", () => {
+	    const actions = {
+	      onStart: vi.fn(),
+	      onPause: vi.fn(),
+	      onResume: vi.fn(),
+	      onClear: vi.fn(),
+	      onRetry: vi.fn(),
+	      onToggleHidden: vi.fn()
+	    };
+	    const toolbar = createToolbar(actions);
+
+	    toolbar.update({
+	      status: "idle",
+	      total: 0,
+	      translated: 0,
+	      failed: 0,
+	      hidden: false
+	    });
+
+	    const root = document.querySelector("[data-enzyme-toolbar='true']") as HTMLElement;
+	    root.click();
+
+	    expect(root).toHaveTextContent("待翻译");
+	    expect(root).toHaveTextContent("翻译当前页");
+
+	    clickText("翻译当前页");
+
+	    expect(actions.onStart).toHaveBeenCalledTimes(1);
+	  });
+
+	  it("renders resume, retry, and hidden actions from current status", () => {
+	    const actions = {
+	      onStart: vi.fn(),
+	      onPause: vi.fn(),
+	      onResume: vi.fn(),
+	      onClear: vi.fn(),
       onRetry: vi.fn(),
       onToggleHidden: vi.fn()
     };
@@ -90,10 +122,11 @@ describe("createToolbar", () => {
     expect(actions.onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("removes the toolbar", () => {
-    const toolbar = createToolbar({
-      onPause: vi.fn(),
-      onResume: vi.fn(),
+	  it("removes the toolbar", () => {
+	    const toolbar = createToolbar({
+	      onStart: vi.fn(),
+	      onPause: vi.fn(),
+	      onResume: vi.fn(),
       onClear: vi.fn(),
       onRetry: vi.fn(),
       onToggleHidden: vi.fn()
