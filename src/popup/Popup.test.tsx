@@ -174,6 +174,6 @@ describe("Popup", () => {
   it("shows the extension version", async () => {
     render(<Popup />);
 
-    expect(await screen.findByText("v0.1.5")).toBeInTheDocument();
+    expect(await screen.findByText("v0.1.6")).toBeInTheDocument();
   });
 });

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Enzyme Immersive Translator</title>
+  <desc id="desc">A dark rounded-square logo with a cyan and lime reaction ring around a block letter E.</desc>
+  <defs>
+    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#020617" flood-opacity="0.22" />
+    </filter>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="#0f172a" />
+  <rect x="6" y="6" width="116" height="116" rx="24" fill="#111827" opacity="0.72" />
+
+  <g transform="rotate(45 64 64)" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#soft-shadow)">
+    <path d="M 49 31 H 79 Q 97 31 97 49 V 79" stroke="#22d3ee" stroke-width="10" />
+    <path d="M 79 97 H 49 Q 31 97 31 79 V 49" stroke="#a3e635" stroke-width="10" />
+  </g>
+
+  <g fill="#f8fafc">
+    <rect x="48" y="41" width="11" height="46" rx="3" />
+    <rect x="48" y="41" width="36" height="10" rx="3" />
+    <rect x="48" y="59" width="30" height="10" rx="3" />
+    <rect x="48" y="77" width="36" height="10" rx="3" />
+  </g>
+</svg>
