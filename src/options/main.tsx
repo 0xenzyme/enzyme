@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Options } from "./Options";
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>
-    <main>沉浸式翻译设置</main>
+    <Options />
   </StrictMode>
 );

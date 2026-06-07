@@ -1,0 +1,159 @@
+body {
+  margin: 0;
+}
+
+.popup {
+  width: 312px;
+  box-sizing: border-box;
+  padding: 14px;
+  color: #111827;
+  background: #ffffff;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+.popup__header {
+  display: grid;
+  gap: 10px;
+}
+
+.popup h1 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.popup p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4b5563;
+  letter-spacing: 0;
+}
+
+.popup__status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.popup__status--running {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.popup__status--paused,
+.popup__status--missing-config {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.popup__status--complete {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.popup__status--partial-failure {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.popup__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.popup__button {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.popup__button--primary {
+  grid-column: 1 / -1;
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.popup__button:hover:not(:disabled) {
+  border-color: #9ca3af;
+  background: #f9fafb;
+}
+
+.popup__button--primary:hover:not(:disabled) {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+}
+
+.popup__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.popup__footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.popup__notice {
+  min-height: 18px;
+}
+
+.popup__notice--success {
+  color: #15803d;
+}
+
+.popup__notice--warning {
+  color: #c2410c;
+}
+
+.popup__notice--error {
+  color: #b91c1c;
+}
+
+.popup__link {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.popup__link:hover {
+  color: #1d4ed8;
+}
