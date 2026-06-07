@@ -185,6 +185,7 @@ export function Popup() {
 
   function providerLabel(profile: TranslatorProfile): string {
     if (profile.providerType === "deepl") return `${profile.name} · DeepL`;
+    if (profile.providerType === "deeplx") return `${profile.name} · DeepLX`;
     return `${profile.name} · ${profile.model || "未填写 model"}`;
   }
 

@@ -108,6 +108,38 @@ describe("Options", () => {
     });
   });
 
+  it("supports DeepLX presets without model or apiKey fields", async () => {
+    const permissionSpy = vi.spyOn(chrome.permissions, "request");
+    asPromiseMock(permissionSpy).mockResolvedValue(true);
+    render(<Options />);
+
+    await waitForSettingsForm();
+    await userEvent.click(screen.getByRole("button", { name: "DeepLX" }));
+
+    expect(screen.getByLabelText("配置名称")).toHaveValue("DeepLX");
+    expect(screen.getByLabelText("baseURL")).toHaveValue("http://127.0.0.1:1188/translate");
+    expect(screen.queryByLabelText("model")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("apiKey")).toHaveAttribute(
+      "placeholder",
+      "可选：DeepLX access token"
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
+
+    await waitFor(() => {
+      expect(permissionSpy).toHaveBeenCalledWith({ origins: ["http://127.0.0.1:1188/*"] });
+    });
+    const stored = (await chrome.storage.local.get("settings")).settings as TranslatorSettings;
+    expect(stored.profiles[0]).toMatchObject({
+      name: "DeepLX",
+      providerType: "deeplx",
+      presetId: "deeplx",
+      baseURL: "http://127.0.0.1:1188/translate",
+      model: "",
+      apiKey: ""
+    });
+  });
+
   it("switches between saved profiles", async () => {
     await chrome.storage.local.set({
       settings: {
@@ -216,6 +248,6 @@ describe("Options", () => {
   it("shows the extension version", async () => {
     render(<Options />);
 
-    expect(await screen.findByText("v0.1.4")).toBeInTheDocument();
+    expect(await screen.findByText("v0.1.5")).toBeInTheDocument();
   });
 });

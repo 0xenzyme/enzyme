@@ -8,7 +8,7 @@ export type TranslationStatus =
   | "complete"
   | "partial-failure";
 
-export type ProviderType = "openai-compatible" | "deepl";
+export type ProviderType = "openai-compatible" | "deepl" | "deeplx";
 
 export type ProviderPresetId =
   | "kimi-global"
@@ -18,6 +18,7 @@ export type ProviderPresetId =
   | "openai"
   | "deepl-pro"
   | "deepl-free"
+  | "deeplx"
   | "custom";
 
 export interface TranslatorProfile {

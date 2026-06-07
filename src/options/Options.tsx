@@ -47,21 +47,49 @@ function normalizeProfile(profile: TranslatorProfile): TranslatorProfile {
     ...profile,
     name: profile.name.trim(),
     baseURL: profile.baseURL.trim(),
-    model: profile.providerType === "deepl" ? "" : profile.model.trim(),
+    model: requiresModel(profile) ? profile.model.trim() : "",
     apiKey: profile.apiKey.trim(),
     note: profile.note.trim()
   };
 }
 
+function requiresModel(profile: TranslatorProfile): boolean {
+  return profile.providerType === "openai-compatible";
+}
+
+function requiresApiKey(profile: TranslatorProfile): boolean {
+  return profile.providerType !== "deeplx";
+}
+
 function isComplete(profile: TranslatorProfile): boolean {
-  if (!profile.name || !profile.baseURL || !profile.apiKey) return false;
-  if (profile.providerType === "openai-compatible" && !profile.model) return false;
+  if (!profile.name || !profile.baseURL) return false;
+  if (requiresApiKey(profile) && !profile.apiKey) return false;
+  if (requiresModel(profile) && !profile.model) return false;
   return true;
 }
 
 function profileSubtitle(profile: TranslatorProfile): string {
   if (profile.providerType === "deepl") return "DeepL API";
+  if (profile.providerType === "deeplx") return "DeepLX";
   return profile.model || "未填写 model";
+}
+
+function incompleteProfileMessage(profile: TranslatorProfile): string {
+  if (profile.providerType === "deeplx") return "请填写配置名称和 baseURL。";
+  if (profile.providerType === "deepl") return "请填写配置名称、baseURL 和 API Key。";
+  return "请填写配置名称、baseURL、model 和 API Key。";
+}
+
+function baseURLPlaceholder(profile: TranslatorProfile): string {
+  if (profile.providerType === "deepl") return "https://api.deepl.com/v2/translate";
+  if (profile.providerType === "deeplx") return "http://127.0.0.1:1188/translate";
+  return "https://api.openai.com/v1";
+}
+
+function apiKeyPlaceholder(profile: TranslatorProfile): string {
+  if (profile.providerType === "deepl") return "DeepL Auth Key";
+  if (profile.providerType === "deeplx") return "可选：DeepLX access token";
+  return "sk-...";
 }
 
 function connectionMessage(result: ProviderConnectionTestResult): FormMessage {
@@ -95,7 +123,7 @@ export function Options() {
 
   const activeProfile = useMemo(() => activeTranslatorProfile(settings), [settings]);
   const isExistingDraft = settings.profiles.some((profile) => profile.id === draft.id);
-  const isDeepL = draft.providerType === "deepl";
+  const draftRequiresModel = requiresModel(draft);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +193,7 @@ export function Options() {
     if (!isComplete(nextProfile)) {
       setMessage({
         tone: "error",
-        text: isDeepL ? "请填写配置名称、baseURL 和 API Key。" : "请填写配置名称、baseURL、model 和 API Key。"
+        text: incompleteProfileMessage(nextProfile)
       });
       return;
     }
@@ -208,7 +236,7 @@ export function Options() {
     if (!isComplete(nextProfile)) {
       setMessage({
         tone: "error",
-        text: isDeepL ? "请填写配置名称、baseURL 和 API Key。" : "请填写配置名称、baseURL、model 和 API Key。"
+        text: incompleteProfileMessage(nextProfile)
       });
       return;
     }
@@ -390,13 +418,13 @@ export function Options() {
                 aria-label="baseURL"
                 autoComplete="url"
                 disabled={isLoading || isSaving}
-                placeholder={isDeepL ? "https://api.deepl.com/v2/translate" : "https://api.openai.com/v1"}
+                placeholder={baseURLPlaceholder(draft)}
                 value={draft.baseURL}
                 onChange={(event) => updateDraft("baseURL", event.target.value)}
               />
             </label>
 
-            {!isDeepL ? (
+            {draftRequiresModel ? (
               <label>
                 <span>model</span>
                 <input
@@ -416,7 +444,7 @@ export function Options() {
                 aria-label="apiKey"
                 autoComplete="off"
                 disabled={isLoading || isSaving}
-                placeholder={isDeepL ? "DeepL Auth Key" : "sk-..."}
+                placeholder={apiKeyPlaceholder(draft)}
                 type="password"
                 value={draft.apiKey}
                 onChange={(event) => updateDraft("apiKey", event.target.value)}

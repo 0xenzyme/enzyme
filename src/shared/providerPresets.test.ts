@@ -21,4 +21,13 @@ describe("provider presets", () => {
       model: "kimi-for-coding"
     });
   });
+
+  it("prefills DeepLX with a local translate endpoint and no model", () => {
+    expect(providerPresetById("deeplx")).toMatchObject({
+      name: "DeepLX",
+      providerType: "deeplx",
+      baseURL: "http://127.0.0.1:1188/translate",
+      model: ""
+    });
+  });
 });

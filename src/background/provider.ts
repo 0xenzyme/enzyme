@@ -34,7 +34,9 @@ export function completionURL(baseURL: string): string {
 }
 
 function providerRequestURL(settings: TranslatorProfile): string {
-  if (settings.providerType === "deepl") return settings.baseURL;
+  if (settings.providerType === "deepl" || settings.providerType === "deeplx") {
+    return settings.baseURL;
+  }
   return completionURL(settings.baseURL);
 }
 
@@ -224,11 +226,89 @@ export async function translateWithDeepL(
   );
 }
 
+interface DeepLXResponse {
+  code?: number;
+  data?: string;
+  message?: string;
+}
+
+function parseDeepLXResponse(
+  data: DeepLXResponse,
+  requestURL: string,
+  fallbackStatus: number
+): string {
+  if (typeof data.code === "number" && data.code >= 400) {
+    throw new ProviderRequestError(
+      "DeepLX request failed",
+      requestURL,
+      data.code,
+      data.message ?? `DeepLX returned code ${data.code}`
+    );
+  }
+
+  if (typeof data.data !== "string") {
+    throw new ProviderRequestError(
+      "DeepLX request failed",
+      requestURL,
+      fallbackStatus,
+      data.message ?? "DeepLX response did not include data"
+    );
+  }
+
+  return data.data;
+}
+
+function deepLXHeaders(apiKey: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json"
+  };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
+}
+
+async function translateDeepLXText(settings: TranslatorProfile, text: string): Promise<string> {
+  const requestURL = settings.baseURL;
+  const response = await fetch(requestURL, {
+    method: "POST",
+    headers: deepLXHeaders(settings.apiKey),
+    body: JSON.stringify({
+      text,
+      source_lang: "auto",
+      target_lang: "ZH"
+    })
+  });
+
+  if (!response.ok) {
+    throw new ProviderRequestError(
+      "DeepLX request failed",
+      requestURL,
+      response.status,
+      await responseErrorBody(response)
+    );
+  }
+
+  const responseBody = await readResponseText(response);
+  return parseDeepLXResponse(
+    parseProviderJSON<DeepLXResponse>(responseBody, requestURL, "DeepLX request failed"),
+    requestURL,
+    response.status
+  );
+}
+
+export async function translateWithDeepLX(
+  settings: TranslatorProfile,
+  texts: string[]
+): Promise<string[]> {
+  if (texts.length === 0) return [];
+  return Promise.all(texts.map((text) => translateDeepLXText(settings, text)));
+}
+
 export async function translateWithProvider(
   settings: TranslatorProfile,
   texts: string[]
 ): Promise<string[]> {
   if (settings.providerType === "deepl") return translateWithDeepL(settings, texts);
+  if (settings.providerType === "deeplx") return translateWithDeepLX(settings, texts);
   return translateWithOpenAICompatible(settings, texts);
 }
 
@@ -240,6 +320,11 @@ export async function testProviderConnection(
   try {
     if (settings.providerType === "openai-compatible") {
       return await testOpenAICompatibleConnection(settings);
+    }
+
+    if (settings.providerType === "deeplx") {
+      const [translatedText] = await translateWithDeepLX(settings, ["Connection test"]);
+      return { ok: true, requestURL, translatedText };
     }
 
     const [translatedText] = await translateWithDeepL(settings, ["Connection test"]);

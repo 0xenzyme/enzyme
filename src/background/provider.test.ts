@@ -4,6 +4,7 @@ import {
   completionURL,
   testProviderConnection,
   translateWithDeepL,
+  translateWithDeepLX,
   translateWithOpenAICompatible,
   translateWithProvider
 } from "./provider";
@@ -204,6 +205,34 @@ describe("testProviderConnection", () => {
       responseBody: "Provider returned non-JSON response: <!doctype html><title>Gateway</title>"
     });
   });
+
+  it("tests DeepLX connections through the translate endpoint", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          code: 200,
+          data: "连接测试"
+        })
+      )
+    );
+
+    await expect(
+      testProviderConnection(
+        profile({
+          providerType: "deeplx",
+          presetId: "deeplx",
+          baseURL: "http://127.0.0.1:1188/translate",
+          model: "",
+          apiKey: ""
+        })
+      )
+    ).resolves.toEqual({
+      ok: true,
+      requestURL: "http://127.0.0.1:1188/translate",
+      translatedText: "连接测试"
+    });
+  });
 });
 
 describe("translateWithDeepL", () => {
@@ -276,6 +305,112 @@ describe("translateWithDeepL", () => {
   });
 });
 
+describe("translateWithDeepLX", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("calls the DeepLX translate endpoint and parses data responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          code: 200,
+          data: "你好",
+          source_lang: "EN",
+          target_lang: "ZH"
+        })
+      )
+    );
+
+    const result = await translateWithDeepLX(
+      profile({
+        providerType: "deeplx",
+        presetId: "deeplx",
+        baseURL: "http://127.0.0.1:1188/translate",
+        model: "",
+        apiKey: ""
+      }),
+      ["Hello"]
+    );
+
+    expect(result).toEqual(["你好"]);
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:1188/translate",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: "Hello",
+          source_lang: "auto",
+          target_lang: "ZH"
+        })
+      })
+    );
+  });
+
+  it("sends an optional bearer token when DeepLX apiKey is configured", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          code: 200,
+          data: "你好"
+        })
+      )
+    );
+
+    await translateWithDeepLX(
+      profile({
+        providerType: "deeplx",
+        presetId: "deeplx",
+        baseURL: "https://deeplx.example.com/translate",
+        model: "",
+        apiKey: "deeplx-token"
+      }),
+      ["Hello"]
+    );
+
+    expect(fetch).toHaveBeenCalledWith(
+      "https://deeplx.example.com/translate",
+      expect.objectContaining({
+        headers: {
+          Authorization: "Bearer deeplx-token",
+          "Content-Type": "application/json"
+        }
+      })
+    );
+  });
+
+  it("throws a readable error when DeepLX returns an error code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          code: 401,
+          message: "Invalid access token"
+        })
+      )
+    );
+
+    await expect(
+      translateWithDeepLX(
+        profile({
+          providerType: "deeplx",
+          presetId: "deeplx",
+          baseURL: "https://deeplx.example.com/translate",
+          model: "",
+          apiKey: "bad"
+        }),
+        ["Hello"]
+      )
+    ).rejects.toThrow("DeepLX request failed: 401 Invalid access token");
+  });
+});
+
 describe("translateWithProvider", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -300,6 +435,31 @@ describe("translateWithProvider", () => {
           baseURL: "https://api-free.deepl.com/v2/translate",
           model: "",
           apiKey: "deepl-key"
+        }),
+        ["Hello"]
+      )
+    ).resolves.toEqual(["你好"]);
+  });
+
+  it("dispatches DeepLX provider profiles", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          code: 200,
+          data: "你好"
+        })
+      )
+    );
+
+    await expect(
+      translateWithProvider(
+        profile({
+          providerType: "deeplx",
+          presetId: "deeplx",
+          baseURL: "http://127.0.0.1:1188/translate",
+          model: "",
+          apiKey: ""
         }),
         ["Hello"]
       )

@@ -165,6 +165,66 @@ describe("background message routing", () => {
     });
   });
 
+  it("translates with a DeepLX profile that does not require an apiKey", async () => {
+    await saveSettings({
+      profiles: [
+        profile({
+          id: "profile-deeplx",
+          name: "DeepLX",
+          providerType: "deeplx",
+          presetId: "deeplx",
+          baseURL: "http://127.0.0.1:1188/translate",
+          model: "",
+          apiKey: ""
+        })
+      ],
+      activeProfileId: "profile-deeplx"
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            code: 200,
+            data: "你好"
+          })
+      }))
+    );
+
+    await expect(
+      dispatch({
+        type: "ENZYME_TRANSLATE_BATCH",
+        payload: {
+          pageUrl: "https://example.com/a",
+          items: [{ id: "block-1", sourceText: "Hello" }]
+        }
+      })
+    ).resolves.toEqual({
+      ok: true,
+      results: [
+        {
+          id: "block-1",
+          sourceText: "Hello",
+          translatedText: "你好",
+          fromCache: false
+        }
+      ]
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:1188/translate",
+      expect.objectContaining({
+        body: JSON.stringify({
+          text: "Hello",
+          source_lang: "auto",
+          target_lang: "ZH"
+        })
+      })
+    );
+  });
+
   it("tests a provider profile and returns diagnostic request details", async () => {
     vi.stubGlobal(
       "fetch",

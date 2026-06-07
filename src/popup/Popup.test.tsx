@@ -93,6 +93,15 @@ describe("Popup", () => {
           baseURL: "https://api.deepl.com/v2/translate",
           model: "",
           apiKey: "deepl-key"
+        }),
+        profile({
+          id: "profile-deeplx",
+          name: "Local DeepLX",
+          providerType: "deeplx",
+          presetId: "deeplx",
+          baseURL: "http://127.0.0.1:1188/translate",
+          model: "",
+          apiKey: ""
         })
       ],
       activeProfileId: "profile-openai"
@@ -104,6 +113,7 @@ describe("Popup", () => {
     await waitFor(() => {
       expect(select).toHaveValue("profile-openai");
     });
+    expect(screen.getByRole("option", { name: "Local DeepLX · DeepLX" })).toBeInTheDocument();
     await userEvent.selectOptions(select, "profile-deepl");
 
     await waitFor(async () => {
@@ -164,6 +174,6 @@ describe("Popup", () => {
   it("shows the extension version", async () => {
     render(<Popup />);
 
-    expect(await screen.findByText("v0.1.4")).toBeInTheDocument();
+    expect(await screen.findByText("v0.1.5")).toBeInTheDocument();
   });
 });

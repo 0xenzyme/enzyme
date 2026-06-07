@@ -70,6 +70,14 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     note: "DeepL API Free endpoint"
   },
   {
+    id: "deeplx",
+    name: "DeepLX",
+    providerType: "deeplx",
+    baseURL: "http://127.0.0.1:1188/translate",
+    model: "",
+    note: "DeepLX /translate endpoint"
+  },
+  {
     id: "custom",
     name: "Custom",
     providerType: "openai-compatible",

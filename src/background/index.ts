@@ -58,7 +58,8 @@ function providerCacheKey(profile: TranslatorProfile): string {
 }
 
 function isProfileComplete(profile: TranslatorProfile | undefined): profile is TranslatorProfile {
-  if (!profile?.baseURL || !profile.apiKey) return false;
+  if (!profile?.baseURL) return false;
+  if (profile.providerType !== "deeplx" && !profile.apiKey) return false;
   if (profile.providerType === "openai-compatible" && !profile.model) return false;
   return true;
 }
