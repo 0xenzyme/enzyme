@@ -1,4 +1,5 @@
 import type { TranslatorProfile, TranslatorSettings } from "./types";
+import { KIMI_BASE_URL, KIMI_LEGACY_BASE_URLS } from "./providerPresets";
 
 const SETTINGS_KEY = "settings";
 const CACHE_PREFIX = "cache:";
@@ -56,6 +57,37 @@ function migrateLegacySettings(legacy: LegacyTranslatorSettings): TranslatorSett
   };
 }
 
+function normalizeStoredProfile(profile: TranslatorProfile): TranslatorProfile {
+  if (
+    profile.presetId === "kimi-global" &&
+    KIMI_LEGACY_BASE_URLS.some((baseURL) => baseURL === profile.baseURL)
+  ) {
+    return {
+      ...profile,
+      baseURL: KIMI_BASE_URL,
+      note:
+        !profile.note || profile.note === "Kimi international endpoint"
+          ? "Kimi API endpoint"
+          : profile.note
+    };
+  }
+
+  return profile;
+}
+
+function normalizeStoredSettings(stored: TranslatorSettings): TranslatorSettings {
+  const profiles = stored.profiles.map(normalizeStoredProfile);
+  const activeProfileId =
+    profiles.find((profile) => profile.id === stored.activeProfileId)?.id ??
+    profiles[0]?.id ??
+    null;
+
+  return {
+    profiles,
+    activeProfileId
+  };
+}
+
 export function activeTranslatorProfile(settings: TranslatorSettings): TranslatorProfile | undefined {
   return (
     settings.profiles.find((profile) => profile.id === settings.activeProfileId) ??
@@ -68,15 +100,12 @@ export async function getTranslatorSettings(): Promise<TranslatorSettings> {
   const stored = result[SETTINGS_KEY] as unknown;
 
   if (isTranslatorSettings(stored)) {
-    const activeProfileId =
-      stored.profiles.find((profile) => profile.id === stored.activeProfileId)?.id ??
-      stored.profiles[0]?.id ??
-      null;
+    const normalized = normalizeStoredSettings(stored);
+    if (JSON.stringify(normalized) !== JSON.stringify(stored)) {
+      await saveTranslatorSettings(normalized);
+    }
 
-    return {
-      profiles: stored.profiles,
-      activeProfileId
-    };
+    return normalized;
   }
 
   if (isLegacySettings(stored)) {

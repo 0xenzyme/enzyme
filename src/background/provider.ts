@@ -41,12 +41,13 @@ export async function translateWithOpenAICompatible(
         {
           role: "system",
           content:
-            "You are a professional translation engine. Translate each input into Simplified Chinese. Preserve meaning, numbers, URLs, product names, and formatting cues. Return strict JSON only."
+            "你是一位专业的翻译助手，请将以下内容翻译成中文，保持格式不变。保留数字、URL、产品名和格式线索。请只返回严格 JSON。"
         },
         {
           role: "user",
           content: JSON.stringify({
-            format: { translations: ["translated text in same order"] },
+            format: { translations: ["按相同顺序返回译文"] },
+            instruction: "将 texts 数组中的每一项翻译为简体中文。",
             texts
           })
         }

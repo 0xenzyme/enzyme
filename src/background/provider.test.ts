@@ -51,6 +51,16 @@ describe("translateWithOpenAICompatible", () => {
         })
       })
     );
+    const requestBody = JSON.parse(vi.mocked(fetch).mock.calls[0]?.[1]?.body as string) as {
+      messages: Array<{ role: string; content: string }>;
+      model: string;
+    };
+    expect(requestBody.model).toBe("gpt-test");
+    expect(requestBody.messages[0]).toMatchObject({
+      role: "system",
+      content: expect.stringContaining("你是一位专业的翻译助手")
+    });
+    expect(requestBody.messages[1]?.content).toContain("translations");
   });
 
   it("throws a readable error when provider request fails", async () => {

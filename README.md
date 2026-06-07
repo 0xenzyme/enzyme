@@ -34,7 +34,7 @@ npm run build
 
 options 页面内置以下供应商预设：
 
-- `Kimi`：预填 `https://api.moonshot.ai/v1` 和 `kimi-k2.6`。
+- `Kimi`：预填 `https://api.kimi.com/v1` 和 `kimi-k2.6`。
 - `Kimi CN`：预填 `https://api.moonshot.cn/v1` 和 `kimi-k2.6`。
 - `GLM`：预填 `https://api.z.ai/api/paas/v4/` 和 `glm-4.6`。
 - `OpenAI`：预填 `https://api.openai.com/v1` 和 `gpt-4.1-mini`。
