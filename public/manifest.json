@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Enzyme Immersive Translator",
+  "description": "Translate readable foreign-language web pages into Chinese below each source paragraph.",
+  "version": "0.1.0",
+  "action": {
+    "default_title": "沉浸式翻译",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "assets/background.js",
+    "type": "module"
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"]
+}
