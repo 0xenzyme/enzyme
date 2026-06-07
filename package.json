@@ -1,11 +1,8 @@
 {
-  "name": "enzyme",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "name": "enzyme-immersive-translator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome MV3 immersive translation extension.",
   "scripts": {
     "test": "vitest run",
     "dev": "vite --host 127.0.0.1",
@@ -14,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "react": "^19.2.7",
