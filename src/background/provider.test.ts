@@ -24,6 +24,13 @@ function profile(overrides: Partial<TranslatorProfile> = {}): TranslatorProfile 
   };
 }
 
+function jsonResponse(body: unknown): Pick<Response, "ok" | "text"> {
+  return {
+    ok: true,
+    text: async () => JSON.stringify(body)
+  };
+}
+
 describe("translateWithOpenAICompatible", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -33,12 +40,11 @@ describe("translateWithOpenAICompatible", () => {
   it("calls chat completions and parses JSON translations", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
+      vi.fn(async () =>
+        jsonResponse({
           choices: [{ message: { content: "{\"translations\":[\"你好\",\"世界\"]}" } }]
         })
-      }))
+      )
     );
 
     const result = await translateWithOpenAICompatible(
@@ -96,12 +102,11 @@ describe("translateWithOpenAICompatible", () => {
   it("rejects provider JSON with the wrong translation count", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
+      vi.fn(async () =>
+        jsonResponse({
           choices: [{ message: { content: "{\"translations\":[\"你好\"]}" } }]
         })
-      }))
+      )
     );
 
     await expect(
@@ -141,18 +146,36 @@ describe("testProviderConnection", () => {
   it("returns success when the provider translates the test text", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          choices: [{ message: { content: "{\"translations\":[\"连接测试\"]}" } }]
+      vi.fn(async () =>
+        jsonResponse({
+          choices: [{ message: { content: "OK" } }]
         })
-      }))
+      )
     );
 
     await expect(testProviderConnection(profile())).resolves.toEqual({
       ok: true,
       requestURL: "https://api.example.com/v1/chat/completions",
-      translatedText: "连接测试"
+      translatedText: "OK"
+    });
+  });
+
+  it("returns the response body when a successful provider request returns HTML", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        text: async () => "<!doctype html><title>Gateway</title>"
+      }))
+    );
+
+    await expect(testProviderConnection(profile())).resolves.toEqual({
+      ok: false,
+      requestURL: "https://api.example.com/v1/chat/completions",
+      status: 200,
+      error:
+        "Provider request failed: 200 Provider returned non-JSON response: <!doctype html><title>Gateway</title>",
+      responseBody: "Provider returned non-JSON response: <!doctype html><title>Gateway</title>"
     });
   });
 });
@@ -166,12 +189,11 @@ describe("translateWithDeepL", () => {
   it("calls DeepL translate endpoint and parses translations", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
+      vi.fn(async () =>
+        jsonResponse({
           translations: [{ text: "你好" }, { text: "世界" }]
         })
-      }))
+      )
     );
 
     const result = await translateWithDeepL(
@@ -237,12 +259,11 @@ describe("translateWithProvider", () => {
   it("dispatches by provider type", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
+      vi.fn(async () =>
+        jsonResponse({
           translations: [{ text: "你好" }]
         })
-      }))
+      )
     );
 
     await expect(

@@ -124,9 +124,10 @@ describe("background message routing", () => {
       "fetch",
       vi.fn(async () => ({
         ok: true,
-        json: async () => ({
-          choices: [{ message: { content: "{\"translations\":[\"你好\"]}" } }]
-        })
+        text: async () =>
+          JSON.stringify({
+            choices: [{ message: { content: "{\"translations\":[\"你好\"]}" } }]
+          })
       }))
     );
 

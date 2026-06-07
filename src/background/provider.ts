@@ -19,8 +19,12 @@ function compactBody(body: string): string {
   return body.replace(/\s+/g, " ").trim().slice(0, 600);
 }
 
-async function responseErrorBody(response: Response): Promise<string> {
+async function readResponseText(response: Response): Promise<string> {
   return compactBody(await response.text());
+}
+
+async function responseErrorBody(response: Response): Promise<string> {
+  return readResponseText(response);
 }
 
 export function completionURL(baseURL: string): string {
@@ -46,6 +50,25 @@ function parseTranslationContent(content: string, expectedCount: number): string
   }
 
   return parsed.translations;
+}
+
+function parseProviderJSON<T>(body: string, requestURL: string, messagePrefix: string): T {
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new ProviderRequestError(
+      messagePrefix,
+      requestURL,
+      200,
+      `Provider returned non-JSON response: ${body}`
+    );
+  }
+}
+
+function messageContent(data: ChatCompletionResponse): string {
+  const content = data.choices?.[0]?.message?.content;
+  if (!content) throw new Error("Provider response did not include message content");
+  return content;
 }
 
 export async function translateWithOpenAICompatible(
@@ -91,11 +114,61 @@ export async function translateWithOpenAICompatible(
     );
   }
 
-  const data = (await response.json()) as ChatCompletionResponse;
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Provider response did not include message content");
+  const body = await readResponseText(response);
+  const data = parseProviderJSON<ChatCompletionResponse>(
+    body,
+    requestURL,
+    "Provider request failed"
+  );
+  const content = messageContent(data);
 
   return parseTranslationContent(content, texts.length);
+}
+
+async function testOpenAICompatibleConnection(
+  settings: TranslatorProfile
+): Promise<ProviderConnectionTestResult> {
+  const requestURL = completionURL(settings.baseURL);
+
+  const response = await fetch(requestURL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${settings.apiKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: settings.model,
+      temperature: 0,
+      messages: [
+        {
+          role: "user",
+          content: "Reply with exactly: OK"
+        }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    throw new ProviderRequestError(
+      "Provider request failed",
+      requestURL,
+      response.status,
+      await responseErrorBody(response)
+    );
+  }
+
+  const body = await readResponseText(response);
+  const data = parseProviderJSON<ChatCompletionResponse>(
+    body,
+    requestURL,
+    "Provider request failed"
+  );
+
+  return {
+    ok: true,
+    requestURL,
+    translatedText: messageContent(data)
+  };
 }
 
 interface DeepLResponse {
@@ -144,7 +217,11 @@ export async function translateWithDeepL(
     );
   }
 
-  return parseDeepLResponse((await response.json()) as DeepLResponse, texts.length);
+  const responseBody = await readResponseText(response);
+  return parseDeepLResponse(
+    parseProviderJSON<DeepLResponse>(responseBody, requestURL, "DeepL request failed"),
+    texts.length
+  );
 }
 
 export async function translateWithProvider(
@@ -161,12 +238,12 @@ export async function testProviderConnection(
   const requestURL = providerRequestURL(settings);
 
   try {
-    const [translatedText] = await translateWithProvider(settings, ["Connection test"]);
-    return {
-      ok: true,
-      requestURL,
-      translatedText
-    };
+    if (settings.providerType === "openai-compatible") {
+      return await testOpenAICompatibleConnection(settings);
+    }
+
+    const [translatedText] = await translateWithDeepL(settings, ["Connection test"]);
+    return { ok: true, requestURL, translatedText };
   } catch (error) {
     if (error instanceof ProviderRequestError) {
       return {
