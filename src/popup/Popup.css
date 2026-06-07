@@ -172,6 +172,18 @@ body {
   color: #b91c1c;
 }
 
+.popup__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.popup__version {
+  color: #6b7280;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
 .popup__link {
   border: 0;
   padding: 4px 0;

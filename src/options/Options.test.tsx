@@ -173,4 +173,10 @@ describe("Options", () => {
     });
     expect(await chrome.storage.local.get(null)).toEqual({ settings });
   });
+
+  it("shows the extension version", async () => {
+    render(<Options />);
+
+    expect(await screen.findByText("v0.1.1")).toBeInTheDocument();
+  });
 });

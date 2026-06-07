@@ -10,6 +10,7 @@ import {
 } from "../shared/storage";
 import { PROVIDER_PRESETS, profileFromPreset, providerPresetById } from "../shared/providerPresets";
 import type { ProviderPresetId, TranslatorProfile, TranslatorSettings } from "../shared/types";
+import { APP_VERSION } from "../shared/version";
 import "./Options.css";
 
 type MessageTone = "neutral" | "success" | "error";
@@ -379,9 +380,12 @@ export function Options() {
           </form>
         </div>
 
-        <p className={`options__message options__message--${message.tone}`} role="status">
-          {message.text}
-        </p>
+        <footer className="options__footer">
+          <p className={`options__message options__message--${message.tone}`} role="status">
+            {message.text}
+          </p>
+          <span className="options__version">v{APP_VERSION}</span>
+        </footer>
       </section>
     </main>
   );

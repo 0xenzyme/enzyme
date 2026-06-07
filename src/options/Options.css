@@ -236,7 +236,6 @@ body {
 
 .options__message {
   min-height: 21px;
-  margin-top: 16px;
 }
 
 .options__message--success {
@@ -245,6 +244,21 @@ body {
 
 .options__message--error {
   color: #b91c1c;
+}
+
+.options__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.options__version {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 @media (max-width: 760px) {
@@ -256,5 +270,10 @@ body {
   .options__header,
   .options__editorHeader {
     display: grid;
+  }
+
+  .options__footer {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

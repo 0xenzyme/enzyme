@@ -11,6 +11,7 @@ import type {
   TranslatorProfile,
   TranslatorSettings
 } from "../shared/types";
+import { APP_VERSION } from "../shared/version";
 import "./Popup.css";
 
 interface ContentResponse {
@@ -259,9 +260,12 @@ export function Popup() {
         <p className={`popup__notice popup__notice--${notice.tone}`} role="status">
           {notice.text}
         </p>
-        <button className="popup__link" type="button" onClick={openOptions}>
-          打开设置
-        </button>
+        <span className="popup__meta">
+          <span className="popup__version">v{APP_VERSION}</span>
+          <button className="popup__link" type="button" onClick={openOptions}>
+            打开设置
+          </button>
+        </span>
       </footer>
     </main>
   );
