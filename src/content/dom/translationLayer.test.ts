@@ -57,6 +57,19 @@ describe("translationLayer", () => {
     expect(source.nextElementSibling).toHaveAttribute("data-enzyme-translation-error", "true");
   });
 
+  it("shows a short friendly message for translation count mismatches", () => {
+    document.body.innerHTML = `<p id="source">This is a long readable paragraph with enough words to translate.</p>`;
+    const source = document.querySelector("#source") as HTMLElement;
+
+    markTranslationError(
+      source,
+      "Provider response translation count did not match request count"
+    );
+
+    expect(source.nextElementSibling).toHaveTextContent("翻译没对齐，点重试。");
+    expect(source.nextElementSibling).not.toHaveTextContent("Provider response translation count");
+  });
+
   it("replaces an error node with successful translated text", () => {
     document.body.innerHTML = `<p id="source">This is a long readable paragraph with enough words to translate.</p>`;
     const source = document.querySelector("#source") as HTMLElement;

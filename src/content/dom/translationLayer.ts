@@ -1,5 +1,15 @@
 const TRANSLATION_SELECTOR = "[data-enzyme-translation='true']";
 const SOURCE_SELECTOR = "[data-enzyme-translated='true']";
+const TRANSLATION_ALIGNMENT_MESSAGE = "翻译没对齐，点重试。";
+const TECHNICAL_ALIGNMENT_ERRORS = new Set([
+  "Provider response translation count did not match request count",
+  "DeepL response translation count did not match request count"
+]);
+
+function userFacingErrorMessage(message: string): string {
+  if (TECHNICAL_ALIGNMENT_ERRORS.has(message)) return TRANSLATION_ALIGNMENT_MESSAGE;
+  return `翻译失败：${message}`;
+}
 
 function baseTranslationNode(): HTMLDivElement {
   const node = document.createElement("div");
@@ -55,7 +65,7 @@ export function markTranslationError(source: HTMLElement, message: string): void
 
   const existing = existingTranslation(source);
   const node = existing ?? translationNode("");
-  node.textContent = `翻译失败：${message}`;
+  node.textContent = userFacingErrorMessage(message);
   node.dataset.enzymeTranslationError = "true";
   node.removeAttribute("hidden");
   node.style.color = "#b91c1c";
